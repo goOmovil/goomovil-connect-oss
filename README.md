@@ -1,3 +1,11 @@
+# Goomovil Connect
+
+Customized remote desktop and technical assistance client based on RustDesk.
+
+[Goomovil Connect documentation](GOOMOVIL.md)
+
+---
+
 <p align="center">
   <img src="res/logo-header.svg" alt="RustDesk - Your remote desktop"><br>
   <a href="#raw-steps-to-build">Build</a> •
