@@ -70,155 +70,46 @@ void showServerSettingsWithValue(
     ServerConfig serverConfig,
     OverlayDialogManager dialogManager,
     void Function(VoidCallback)? upSetState) async {
-  const labelWidth = 120.0;
-  const labelSpacing = 8.0;
-  var isInProgress = false;
-  final idCtrl = TextEditingController(text: serverConfig.idServer);
-  final relayCtrl = TextEditingController(text: serverConfig.relayServer);
-  final apiCtrl = TextEditingController(text: serverConfig.apiServer);
-  final keyCtrl = TextEditingController(text: serverConfig.key);
-
-  RxString idServerMsg = ''.obs;
-  RxString relayServerMsg = ''.obs;
-  RxString apiServerMsg = ''.obs;
-
-  final controllers = [idCtrl, relayCtrl, apiCtrl, keyCtrl];
-  final errMsgs = [
-    idServerMsg,
-    relayServerMsg,
-    apiServerMsg,
-  ];
-
   dialogManager.show((setState, close, context) {
-    Future<bool> submit() async {
-      setState(() {
-        isInProgress = true;
-      });
-      bool ret = await setServerConfig(
-          null,
-          errMsgs,
-          ServerConfig(
-              idServer: idCtrl.text.trim(),
-              relayServer: relayCtrl.text.trim(),
-              apiServer: apiCtrl.text.trim(),
-              key: keyCtrl.text.trim()));
-      setState(() {
-        isInProgress = false;
-      });
-      return ret;
-    }
-
-    Widget buildField(
-        String label, TextEditingController controller, String errorMsg,
-        {String? Function(String?)? validator, bool autofocus = false}) {
-      if (isDesktop || isWeb) {
-        return Row(
+    return CustomAlertDialog(
+      title: Text('Red privada Goomovil'),
+      content: SizedBox(
+        width: 500,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(
-              width: labelWidth,
-              child: Text(label),
-            ),
-            SizedBox(width: labelSpacing),
-            Expanded(
-              child: serverSettingsTextFormField(
-                label: label,
-                controller: controller,
-                errorMsg: errorMsg,
-                contentPadding:
-                    EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-                showLabelText: false,
-                validator: validator,
-                autofocus: autofocus,
-              ).workaroundFreezeLinuxMint(),
+            Text('Servidor de identificación'),
+            SelectableText('connect.goomovil.net:21116'),
+            SizedBox(height: 16),
+            Text('Servidor de retransmisión'),
+            SelectableText('connect.goomovil.net:21117'),
+            SizedBox(height: 16),
+            Text('Clave pública del servidor'),
+            SelectableText('ChQAnZbmiCMK9rzLbAmijmw09Uk4w7z8fCQtKWIyap0='),
+            SizedBox(height: 16),
+            Text('API profesional: Configuración opcional'),
+            SizedBox(height: 20),
+            Row(
+              children: [
+                Icon(Icons.lock_outline),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Configuración administrada por Goomovil',
+                  ),
+                ),
+              ],
             ),
           ],
-        );
-      }
-
-      return serverSettingsTextFormField(
-        label: label,
-        controller: controller,
-        errorMsg: errorMsg,
-        validator: validator,
-      ).workaroundFreezeLinuxMint();
-    }
-
-    return CustomAlertDialog(
-      title: Row(
-        children: [
-          Expanded(child: Text(translate('ID/Relay Server'))),
-          ...ServerConfigImportExportWidgets(controllers, errMsgs),
-        ],
-      ),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 500),
-        child: Form(
-          child: Obx(() => Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  buildField(translate('ID Server'), idCtrl, idServerMsg.value,
-                      autofocus: true),
-                  SizedBox(height: 8),
-                  if (!isIOS && !isWeb) ...[
-                    buildField(translate('Relay Server'), relayCtrl,
-                        relayServerMsg.value),
-                    SizedBox(height: 8),
-                  ],
-                  buildField(
-                    translate('API Server'),
-                    apiCtrl,
-                    apiServerMsg.value,
-                    validator: (v) {
-                      if (v != null && v.isNotEmpty) {
-                        if (!(v.startsWith('http://') ||
-                            v.startsWith("https://"))) {
-                          return translate("invalid_http");
-                        }
-                      }
-                      return null;
-                    },
-                  ),
-                  Padding(
-                    padding: EdgeInsetsDirectional.only(
-                      start: isDesktop || isWeb ? labelWidth + labelSpacing : 0,
-                    ),
-                    child: ApiServerWarning(
-                      controller: apiCtrl,
-                      idController: idCtrl,
-                      message: translate('api_server_connection_tip'),
-                      emptyMessage: translate('api_server_empty_tip'),
-                    ),
-                  ),
-                  SizedBox(height: 8),
-                  buildField('Key', keyCtrl, ''),
-                  if (isInProgress)
-                    Padding(
-                      padding: EdgeInsets.only(top: 8),
-                      child: LinearProgressIndicator(),
-                    ),
-                ],
-              )),
         ),
       ),
       actions: [
-        dialogButton('Cancel', onPressed: () {
-          close();
-        }, isOutline: true),
-        dialogButton(
-          'OK',
-          onPressed: () async {
-            if (await submit()) {
-              close();
-              showToast(translate('Successful'));
-              upSetState?.call(() {});
-            } else {
-              showToast(translate('Failed'));
-            }
-          },
-        ),
+        dialogButton('Close', onPressed: () => close()),
       ],
     );
-  });
+  }, backDismiss: true, clickMaskDismiss: true);
+
 }
 
 TextFormField serverSettingsTextFormField({

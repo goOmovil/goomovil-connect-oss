@@ -1,0 +1,92 @@
+name: Goomovil Connect MSI x64
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - goomovil-v1
+    paths:
+      - '.github/workflows/goomovil-msi.yml'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build-msi:
+    runs-on: windows-2022
+
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: '1.5.5'
+
+    steps:
+      - name: Locate successful Windows build
+        id: source
+        shell: pwsh
+        run: |
+          $runs = gh api "repos/$env:GITHUB_REPOSITORY/actions/workflows/goomovil-windows.yml/runs?branch=goomovil-v1&status=success&per_page=1" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw "GitHub API failed" }
+          $run = $runs.workflow_runs | Select-Object -First 1
+          if (!$run) { throw "No successful build found" }
+          "run_id=$($run.id)" >> $env:GITHUB_OUTPUT
+          "sha=$($run.head_sha)" >> $env:GITHUB_OUTPUT
+
+      - name: Checkout matching source
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ${{ steps.source.outputs.sha }}
+          persist-credentials: false
+
+      - name: Download compiled application
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: rustdesk-unsigned-windows-x86_64
+          path: rustdesk
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.source.outputs.run_id }}
+
+      - name: Prepare application
+        shell: pwsh
+        run: |
+          if (!(Test-Path rustdesk/rustdesk.exe)) {
+            throw "Application not found"
+          }
+          Rename-Item rustdesk/rustdesk.exe GoomovilConnect.exe
+
+      - name: Configure MSBuild
+        uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce
+        with:
+          msbuild-architecture: x86
+
+      - name: Build Goomovil MSI
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Push-Location res/msi
+
+          python preprocess.py -d ../../rustdesk --app-name GoomovilConnect --manufacturer "Codesis S.L." --version $env:VERSION
+          if ($LASTEXITCODE -ne 0) { throw "Preprocessing failed" }
+
+          nuget restore msi.sln
+          if ($LASTEXITCODE -ne 0) { throw "NuGet failed" }
+
+          msbuild msi.sln -p:Configuration=Release -p:Platform=x64 /p:TargetVersion=Windows10
+          if ($LASTEXITCODE -ne 0) { throw "MSI build failed" }
+
+          $msi = Get-ChildItem ./Package/bin/*/Release/en-us/Package.msi | Select-Object -First 1
+          if (!$msi) { throw "MSI not found" }
+
+          Pop-Location
+          New-Item -ItemType Directory -Force Distribution
+          Copy-Item $msi.FullName Distribution/GoomovilConnect-Windows-x64.msi
+
+          $hash = (Get-FileHash Distribution/GoomovilConnect-Windows-x64.msi -Algorithm SHA256).Hash.ToLower()
+          "$hash  GoomovilConnect-Windows-x64.msi" | Set-Content -Encoding ascii Distribution/SHA256SUMS.txt
+
+      - name: Upload MSI
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: GoomovilConnect-MSI-x64-unsigned
+          path: Distribution/
+          if-no-files-found: error

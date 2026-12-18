@@ -85,13 +85,33 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           alignment: Alignment.center,
           child: loadPowered(context),
         ),
-      Align(
-        alignment: Alignment.center,
-        child: loadLogo(),
-      ),
+      if (bind.isCustomClient())
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 14, 12, 4),
+          child: Column(
+            children: [
+              loadIcon(48),
+              const SizedBox(height: 8),
+              Text('Goomovil Connect',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              Text('Asistencia remota', textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
+        )
+      else
+        Align(
+          alignment: Alignment.center,
+          child: loadLogo(),
+        ),
       buildTip(context),
       if (!isOutgoingOnly) buildIDBoard(context),
       if (!isOutgoingOnly) buildPasswordBoard(context),
+      if (bind.isCustomClient() && !isOutgoingOnly)
+        buildGoomovilHelpdesk(context),
       FutureBuilder<Widget>(
         future: Future.value(
             Obx(() => buildHelpCards(stateGlobal.updateUrl.value))),
@@ -401,7 +421,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    translate("Your Desktop"),
+                    bind.isCustomClient() ? 'Tus datos de asistencia' : translate("Your Desktop"),
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
@@ -412,7 +432,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           ),
           if (!isOutgoingOnly)
             Text(
-              translate("desk_tip"),
+              bind.isCustomClient()
+                  ? 'Facilita tu ID y contraseña temporal al técnico cuando solicites ayuda.'
+                  : translate("desk_tip"),
               overflow: TextOverflow.clip,
               style: Theme.of(context).textTheme.bodySmall,
             ),
@@ -422,6 +444,44 @@ class _DesktopHomePageState extends State<DesktopHomePage>
               overflow: TextOverflow.clip,
               style: Theme.of(context).textTheme.bodySmall,
             ),
+        ],
+      ),
+    );
+  }
+
+  Widget buildGoomovilHelpdesk(BuildContext context) {
+    Future<void> openSupport(String url) async {
+      try {
+        final opened = await launchUrl(Uri.parse(url),
+            mode: LaunchMode.externalApplication);
+        if (!opened) showToast('No se pudo abrir la web de asistencia');
+      } catch (_) {
+        showToast('No se pudo abrir la web de asistencia');
+      }
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF007EA8),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => openSupport('https://goomovil.net/'),
+            child: const Text('Solicitar asistencia', textAlign: TextAlign.center),
+          ),
+          const SizedBox(height: 6),
+          OutlinedButton(
+            onPressed: () => openSupport('https://goomovil.net/seguimiento.php'),
+            child: const Text('Consultar incidencia', textAlign: TextAlign.center),
+          ),
+          const SizedBox(height: 8),
+          Text('Autoriza solo conexiones de técnicos de confianza.',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall),
         ],
       ),
     );
